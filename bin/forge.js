@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 'use strict';
 /**
- * forge — Reflex Forge CLI (Phase 2).
+ * forge — Reflex Code CLI.
  *
  *   forge                   interactive session (REPL) in this project
  *   forge login             sign in via your browser (device code) — recommended
  *   forge pair [key]        store + verify your Reflex API key manually (rfx_...)
- *   forge whoami            show the paired plan / balance / Forge gate
+ *   forge whoami            show the paired plan / balance / Reflex Code gate
  *   forge unpair            remove the stored key from this machine
  *   forge init              scaffold a REFLEX.md project-memory file
  *   forge run "<task>"      autonomous plan -> write -> test -> fix loop
@@ -34,7 +34,8 @@ const { deviceLogin } = require('../lib/device');
 
 function usage() {
   console.log([
-    'Reflex Forge — the autonomous coding agent for Reflex AI',
+    'Reflex Code — بيسلّمك الشغل جاهز',
+    'The autonomous coding agent for Reflex AI',
     '',
     '  forge                   interactive session (REPL) in this project',
     '  forge login             sign in via your browser (device code)',
@@ -52,8 +53,8 @@ function usage() {
     '      --dry               print ops without applying them',
     '      --no-git            skip the pre-run git checkpoint',
     '',
-    'Forge is included with the monthly Reflex Prime / Reflex Apex plans;',
-    'the free Reflex plan includes a monthly trial of Forge actions.',
+    'Reflex Code is included with the monthly Reflex Prime / Reflex Apex plans;',
+    'the free Reflex plan includes a monthly trial of Reflex Code actions.',
     'Sign in: `forge login` opens your browser — approve the code while',
     'signed in to Reflex (or in the Android app), and you are paired.',
   ].join('\n'));
@@ -168,7 +169,7 @@ async function cmdRun(args) {
     process.exit(1);
   }
   if (!flags.dry && !gate.entitled) {
-    console.error(gate.message || 'Forge is not included in your current plan.');
+    console.error(gate.message || 'Reflex Code is not included in your current plan.');
     process.exit(3);
   }
   if (gate.kind === 'trial' && gate.message) console.log(gate.message);
@@ -227,7 +228,7 @@ async function main() {
     case 'init': {
       const dir = process.cwd();
       const r = scaffoldReflexMd(dir);
-      console.log(r.created ? 'Created ' + r.path + ' — edit it to brief Forge about this project.'
+      console.log(r.created ? 'Created ' + r.path + ' — edit it to brief Reflex Code about this project.'
         : 'REFLEX.md already exists at ' + r.path + ' — leaving it untouched.');
       return;
     }

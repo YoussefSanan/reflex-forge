@@ -65,6 +65,55 @@ test('applyOp: write / edit / read / delete round-trip', async () => {
   assert.strictEqual(fs.existsSync(path.join(root, 'src/a.js')), false);
 });
 
+test('validatePlan: create is a distinct op, not a write alias', () => {
+  const root = tmpProject();
+  const plan = validatePlan({ ops: [{ op: 'create', path: 'src/new.js', content: 'x' }] }, root);
+  assert.strictEqual(plan.ops[0].op, 'create');
+});
+
+test('applyOp: create writes a new file and refuses to overwrite an existing one', async () => {
+  const root = tmpProject();
+  const c = validatePlan({ ops: [{ op: 'create', path: 'src/new.js', content: 'new\n' }] }, root).ops[0];
+  await applyOp(root, c);
+  assert.strictEqual(fs.readFileSync(path.join(root, 'src/new.js'), 'utf8'), 'new\n');
+  await assert.rejects(() => applyOp(root, c), /already exists/);
+});
+
+test('validatePlan: schema noise is stripped — a run op may carry a bogus path field', () => {
+  const root = tmpProject();
+  const plan = validatePlan({ ops: [{ op: 'run', command: 'npm test', path: 'src/a.js', nonsense: 42 }] }, root);
+  assert.deepStrictEqual(plan.ops[0], { op: 'run', command: 'npm test' });
+});
+
+test('applyOp: a normalized run op needs no path', async () => {
+  const root = tmpProject();
+  const r = validatePlan({ ops: [{ op: 'run', command: 'node -e "process.exit(0)"', path: '' }] }, root).ops[0];
+  const out = await applyOp(root, r);
+  assert.match(out, /exit 0/);
+});
+
+test('search: finds file:line matches across the project and honors scope', async () => {
+  const root = tmpProject();
+  fs.mkdirSync(path.join(root, 'src'), { recursive: true });
+  fs.mkdirSync(path.join(root, 'docs'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'src/a.js'), 'const x = 1;\nfunction needleFn() {}\n', 'utf8');
+  fs.writeFileSync(path.join(root, 'docs/b.md'), 'needleFn in docs\n', 'utf8');
+  const all = validatePlan({ ops: [{ op: 'search', pattern: 'needleFn' }] }, root).ops[0];
+  const allOut = await applyOp(root, all);
+  assert.match(allOut, /src\/a\.js:2:/);
+  assert.match(allOut, /docs\/b\.md:1:/);
+  const scoped = validatePlan({ ops: [{ op: 'search', pattern: 'needleFn', path: 'src' }] }, root).ops[0];
+  const scopedOut = await applyOp(root, scoped);
+  assert.match(scopedOut, /src\/a\.js:2:/);
+  assert.doesNotMatch(scopedOut, /docs\/b\.md/);
+});
+
+test('search: query is accepted as an alias for pattern', () => {
+  const root = tmpProject();
+  const plan = validatePlan({ ops: [{ op: 'search', query: 'needle' }] }, root);
+  assert.strictEqual(plan.ops[0].pattern, 'needle');
+});
+
 test('safeResolve: normal nested path is fine', () => {
   const root = tmpProject();
   const { rel } = safeResolve(root, 'src/deep/file.js');

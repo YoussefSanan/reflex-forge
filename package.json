@@ -1,18 +1,18 @@
 {
   "bin": {
-    "forge": "./bin/forge.js",
-    "reflex": "./bin/forge.js"
+    "reflex": "./bin/forge.js",
+    "forge": "./bin/forge.js"
   },
-  "description": "Reflex Forge — the autonomous coding agent for Reflex AI. Pairs with your Reflex API key (rfx_) and runs a plan -> write -> test -> fix loop locally in your project folder.",
+  "description": "Reflex Code — بيسلّمك الشغل جاهز. The autonomous coding agent for Reflex AI: plan -> write -> test -> fix, on your own machine, in any language.",
   "engines": {
     "node": ">=18"
   },
   "license": "UNLICENSED",
-  "name": "reflex-forge",
+  "name": "reflexcode",
   "private": false,
   "scripts": {
     "test": "node --test test/*.test.js"
   },
   "type": "commonjs",
-  "version": "0.3.0"
+  "version": "0.4.0"
 }

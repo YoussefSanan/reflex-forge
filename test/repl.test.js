@@ -14,6 +14,12 @@ test('parseReplInput: slash commands with and without args', () => {
   assert.deepStrictEqual(parseReplInput('/MODEL Pro'), { type: 'command', name: 'model', args: 'Pro' });
 });
 
+test('parseReplInput: new session commands parse as commands', () => {
+  for (const name of ['diff', 'undo', 'test', 'cost']) {
+    assert.deepStrictEqual(parseReplInput('/' + name), { type: 'command', name, args: '' });
+  }
+});
+
 test('parseReplInput: empty input', () => {
   assert.deepStrictEqual(parseReplInput(''), { type: 'empty' });
   assert.deepStrictEqual(parseReplInput('   '), { type: 'empty' });
