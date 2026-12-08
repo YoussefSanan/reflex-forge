@@ -1,0 +1,1 @@
+{"description":"A tiny math helper library (sample project for Reflex Forge).","license":"MIT","main":"src/mathx.js","name":"mathx","scripts":{"test":"node test/run-tests.js"},"version":"1.0.0"}
