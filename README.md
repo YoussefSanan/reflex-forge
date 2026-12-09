@@ -51,7 +51,7 @@
 ## التثبيت
 
 ```bash
-npm install -g @youssefsanan/reflexcode
+npm install -g reflex-code-eg
 ```
 
 الأمر الأساسي هو `reflex`، ويظل `forge` متاحاً كاسم توافق قديم.

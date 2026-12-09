@@ -8,7 +8,7 @@
     "node": ">=18"
   },
   "license": "UNLICENSED",
-  "name": "@youssefsanan/reflexcode",
+  "name": "reflex-code-eg",
   "private": false,
   "scripts": {
     "test": "node --test test/*.test.js"
