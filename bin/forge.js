@@ -4,12 +4,12 @@
  * forge — Reflex Code CLI.
  *
  *   forge                   interactive session (REPL) in this project
- *   forge login             sign in via your browser (device code) — recommended
- *   forge pair [key]        store + verify your Reflex API key manually (rfx_...)
- *   forge whoami            show the paired plan / balance / Reflex Code gate
- *   forge unpair            remove the stored key from this machine
- *   forge init              scaffold a REFLEX.md project-memory file
- *   forge run "<task>"      autonomous plan -> write -> test -> fix loop
+ *   reflex login             sign in via your browser (device code) — recommended
+ *   reflex pair [key]        store + verify your Reflex API key manually (rfx_...)
+ *   reflex whoami            show the paired plan / balance / Reflex Code gate
+ *   reflex unpair            remove the stored key from this machine
+ *   reflex init              scaffold a REFLEX.md project-memory file
+ *   reflex run "<task>"      autonomous plan -> write -> test -> fix loop
  *       --dir <path>        project folder (default: current directory)
  *       --cmd "<command>"   test/build command (default: auto-detect, any language)
  *       --max <n>           max loop iterations (default: 5)
@@ -52,14 +52,14 @@ function usage() {
     'Reflex Code - your work, delivered ready',
     'The autonomous coding agent for Reflex AI',
     '',
-    '  forge                   interactive session (REPL) in this project',
-    '  forge login             sign in via your browser (device code)',
+    '  reflex                  interactive session (REPL) in this project',
+    '  reflex login             sign in via your browser (device code)',
     '      --no-open           print the approval URL instead of opening it',
-    '  forge pair [key]        store + verify your Reflex API key (rfx_...)',
-    '  forge whoami            show the paired plan / balance',
-    '  forge unpair            remove the stored key from this machine',
-    '  forge init              create a REFLEX.md project-memory file',
-    '  forge run "<task>"      plan -> write -> test -> fix, in this project',
+    '  reflex pair [key]        store + verify your Reflex API key (rfx_...)',
+    '  reflex whoami            show the paired plan / balance',
+    '  reflex unpair            remove the stored key from this machine',
+    '  reflex init              create a REFLEX.md project-memory file',
+    '  reflex run "<task>"      plan -> write -> test -> fix, in this project',
     '      --dir <path>        project folder (default: current directory)',
     '      --cmd "<command>"   test/build command (default: auto-detect, any language)',
     '      --max <n>           max loop iterations (default: 5)',
@@ -71,15 +71,15 @@ function usage() {
     '                          machine, approval-gated + audit-logged',
     '      --yes               pre-approve write-tier desktop actions',
     '                          (critical actions still ask every time)',
-    '  forge agent status      desktop agent: kill switch, grants, audit',
-    '  forge agent grant <dir> [--read]   allow a folder outside the sandbox',
-    '  forge agent revoke <dir>           remove that grant',
-    '  forge agent audit [n]   last n audit-log entries',
-    '  forge agent off|on      kill switch for all desktop actions',
-    '  forge agent desktop     mouse/keyboard/window backend status',
+    '  reflex agent status      desktop agent: kill switch, grants, audit',
+    '  reflex agent grant <dir> [--read]   allow a folder outside the sandbox',
+    '  reflex agent revoke <dir>           remove that grant',
+    '  reflex agent audit [n]   last n audit-log entries',
+    '  reflex agent off|on      kill switch for all desktop actions',
+    '  reflex agent desktop     mouse/keyboard/window backend status',
     '                          (input actions are critical: approve each)',
-    '  forge agent schedule list',
-    '  forge agent schedule add "<when>" "<task>" [--name x] [--dir path]',
+    '  reflex agent schedule list',
+    '  reflex agent schedule add "<when>" "<task>" [--name x] [--dir path]',
     '      when: "in 30m" | "at 09:30" | "daily 09:30" | "every 2h" |',
     '            "weekly mon 09:30" | "cron 30 9 * * 1"',
     '      --allow-write       pre-approve write actions in the sandbox',
@@ -88,23 +88,23 @@ function usage() {
     '      --missed run-once|skip   missed-job policy (default run-once)',
     '      --ops \'<json>\'      fixed ops instead of a model task',
     '      (critical actions are NEVER auto-approved in background;',
-    '       they queue — see: forge agent schedule pending)',
-    '  forge agent schedule remove|run-now <job-id>',
-    '  forge agent schedule daemon [--interval 15] [--detach|--once]',
-    '  forge agent schedule daemon-stop|daemon-status',
-    '  forge agent schedule pending|approve <id>|reject <id>',
-    '  forge agent schedule notify --webhook <url>|--telegram-chat <id>|--show',
-    '  forge agent memory show|path|stats',
-    '  forge agent memory remember "<text>" [--daily]',
-    '  forge agent memory forget "<query>" | forget --all',
-    '  forge agent memory search "<query>"',
-    '  forge agent remote pair [--name x]   link this machine as a Reflex device',
-    '  forge agent remote serve [--dir path]  receive tasks from Reflex (approval-gated)',
-    '  forge agent remote status|unlink     device link state / remove the token',
+    '       they queue — see: reflex agent schedule pending)',
+    '  reflex agent schedule remove|run-now <job-id>',
+    '  reflex agent schedule daemon [--interval 15] [--detach|--once]',
+    '  reflex agent schedule daemon-stop|daemon-status',
+    '  reflex agent schedule pending|approve <id>|reject <id>',
+    '  reflex agent schedule notify --webhook <url>|--telegram-chat <id>|--show',
+    '  reflex agent memory show|path|stats',
+    '  reflex agent memory remember "<text>" [--daily]',
+    '  reflex agent memory forget "<query>" | forget --all',
+    '  reflex agent memory search "<query>"',
+    '  reflex agent remote pair [--name x]   link this machine as a Reflex device',
+    '  reflex agent remote serve [--dir path]  receive tasks from Reflex (approval-gated)',
+    '  reflex agent remote status|unlink     device link state / remove the token',
     '',
     'Reflex Code is included with the monthly Reflex Prime / Reflex Apex plans;',
     'the free Reflex plan includes a monthly trial of Reflex Code actions.',
-    'Sign in: `forge login` opens your browser — approve the code while',
+    'Sign in: `reflex login` opens your browser — approve the code while',
     'signed in to Reflex (or in the Android app), and you are paired.',
   ].join('\n'));
 }
@@ -191,7 +191,7 @@ async function cmdLogin(args) {
     });
   } catch (e) {
     console.error('Login failed: ' + e.message);
-    console.error('Fallback: create a key in Reflex → API keys, then run: forge pair');
+    console.error('Fallback: create a key in Reflex → API keys, then run: reflex pair');
     process.exit(1);
   }
   console.log('Approved ✓ — key received (' + result.keyPrefix + '…). Verifying…');
@@ -200,7 +200,7 @@ async function cmdLogin(args) {
 
 async function cmdWhoami() {
   const cfg = config.load();
-  if (!cfg) { console.error('Not paired. Run: forge pair'); process.exit(2); }
+  if (!cfg) { console.error('Not paired. Run: reflex pair'); process.exit(2); }
   const api = createClient(cfg);
   try {
     const me = await api.me();
@@ -208,7 +208,7 @@ async function cmdWhoami() {
     console.log('balance: ' + me.tokenBalance + ' tokens, daily allowance left: ' + me.allowanceLeft);
     console.log('api    : ' + api.base);
     const gate = entitlement.evaluate(me, cfg);
-    console.log('forge  : ' + (gate.kind === 'subscription'
+    console.log('code   : ' + (gate.kind === 'subscription'
       ? 'included with your monthly plan'
       : 'free-plan trial — ' + gate.trialLeft + ' action(s) left this month'));
   } catch (e) {
@@ -220,9 +220,9 @@ async function cmdWhoami() {
 async function cmdRun(args) {
   const { flags, positional } = parseFlags(args);
   const task = positional.join(' ').trim();
-  if (!task) { console.error('Usage: forge run "<task>"'); process.exit(2); }
+  if (!task) { console.error('Usage: reflex run "<task>"'); process.exit(2); }
   const cfg = config.load();
-  if (!cfg) { console.error('Not paired. Run: forge pair'); process.exit(2); }
+  if (!cfg) { console.error('Not paired. Run: reflex pair'); process.exit(2); }
   const api = createClient(cfg);
   const dir = path.resolve(flags.dir || process.cwd());
 
@@ -254,7 +254,7 @@ async function cmdRun(args) {
 
   if (flags.desktop) {
     if (agentPolicy.isKilled()) {
-      console.error('Desktop agent kill switch is ON. Re-enable with: forge agent on');
+      console.error('Desktop agent kill switch is ON. Re-enable with: reflex agent on');
       process.exit(3);
     }
     const confirmDesktop = async (action, preview, tier) => {
@@ -320,22 +320,22 @@ async function cmdSchedule(args) {
   switch (sub) {
     case 'list': {
       const jobs = scheduler.loadJobs();
-      if (!jobs.length) { console.log('(no scheduled jobs) add one: forge agent schedule add "daily 09:30" "<task>"'); return; }
+      if (!jobs.length) { console.log('(no scheduled jobs) add one: reflex agent schedule add "daily 09:30" "<task>"'); return; }
       for (const j of jobs) {
         console.log(j.id + '  ' + (j.enabled ? 'enabled ' : 'disabled') + '  ' + j.expr +
           '  next: ' + (j.nextRunAt || '-') + '  last: ' + (j.lastStatus || '-') +
           '  missed: ' + j.missedPolicy + '  "' + j.name + '"');
       }
       const st = scheduler.daemonStatus();
-      console.log('daemon: ' + (st.running ? 'running (pid ' + st.pid + ')' : 'not running — start: forge agent schedule daemon --detach'));
+      console.log('daemon: ' + (st.running ? 'running (pid ' + st.pid + ')' : 'not running — start: reflex agent schedule daemon --detach'));
       const pend = scheduler.loadPending().filter((x) => x.status === 'pending');
-      if (pend.length) console.log('pending confirmations: ' + pend.length + ' — forge agent schedule pending');
+      if (pend.length) console.log('pending confirmations: ' + pend.length + ' — reflex agent schedule pending');
       return;
     }
     case 'add': {
       const [expr, ...taskParts] = positional;
       if (!expr || (!taskParts.length && !flags.ops)) {
-        console.error('Usage: forge agent schedule add "<when>" "<task>" [--allow-write] [--missed run-once|skip]');
+        console.error('Usage: reflex agent schedule add "<when>" "<task>" [--allow-write] [--missed run-once|skip]');
         process.exit(2);
       }
       let ops = null;
@@ -363,20 +363,20 @@ async function cmdSchedule(args) {
       return;
     }
     case 'remove': {
-      if (!positional[0]) { console.error('Usage: forge agent schedule remove <job-id>'); process.exit(2); }
+      if (!positional[0]) { console.error('Usage: reflex agent schedule remove <job-id>'); process.exit(2); }
       const removed = scheduler.removeJob(positional[0]);
       console.log(removed ? 'Removed ' + removed.id + ' "' + removed.name + '"' : 'No such job: ' + positional[0]);
       if (!removed) process.exit(1);
       return;
     }
     case 'run-now': {
-      if (!positional[0]) { console.error('Usage: forge agent schedule run-now <job-id>'); process.exit(2); }
+      if (!positional[0]) { console.error('Usage: reflex agent schedule run-now <job-id>'); process.exit(2); }
       const job = scheduler.findJob(positional[0]);
       if (!job) { console.error('No such job: ' + positional[0]); process.exit(1); }
       const report = await scheduler.runJob(job, { trigger: 'manual', api: schedulerApi() });
       console.log(report.summary);
       console.log('log: ' + report.logFile);
-      if (report.queued.length) console.log('queued for confirmation: forge agent schedule pending');
+      if (report.queued.length) console.log('queued for confirmation: reflex agent schedule pending');
       process.exit(report.status === 'ok' ? 0 : 1);
       return;
     }
@@ -392,7 +392,7 @@ async function cmdSchedule(args) {
         fs.writeFileSync(scheduler.daemonPidPath(), String(child.pid) + '\n', { mode: 0o600 });
         child.unref();
         console.log('Scheduler daemon started (pid ' + child.pid + ', log ' + scheduler.daemonLogPath() + ')');
-        console.log('Stop: forge agent schedule daemon-stop   Kill switch (pauses firing): forge agent off');
+        console.log('Stop: reflex agent schedule daemon-stop   Kill switch (pauses firing): reflex agent off');
         return;
       }
       fs.mkdirSync(require('path').dirname(scheduler.daemonPidPath()), { recursive: true, mode: 0o700 });
@@ -426,12 +426,12 @@ async function cmdSchedule(args) {
         console.log(x.id + '  ' + x.action + ' [' + x.tier + ']  job "' + (x.jobName || '-') + '"  ' + x.queuedAt);
         console.log('    ' + x.reason);
         console.log('    args: ' + JSON.stringify(x.args).slice(0, 300));
-        console.log('    approve: forge agent schedule approve ' + x.id + '   reject: forge agent schedule reject ' + x.id);
+        console.log('    approve: reflex agent schedule approve ' + x.id + '   reject: reflex agent schedule reject ' + x.id);
       }
       return;
     }
     case 'approve': {
-      if (!positional[0]) { console.error('Usage: forge agent schedule approve <pending-id>'); process.exit(2); }
+      if (!positional[0]) { console.error('Usage: reflex agent schedule approve <pending-id>'); process.exit(2); }
       const { item, result } = await scheduler.approvePending(positional[0]);
       console.log((result.ok ? 'Executed ' : 'Failed ') + item.action + ' [' + item.id + ']' +
         (result.ok ? '' : ': ' + (result.error || result.reason || '')));
@@ -439,7 +439,7 @@ async function cmdSchedule(args) {
       return;
     }
     case 'reject': {
-      if (!positional[0]) { console.error('Usage: forge agent schedule reject <pending-id>'); process.exit(2); }
+      if (!positional[0]) { console.error('Usage: reflex agent schedule reject <pending-id>'); process.exit(2); }
       const item = scheduler.rejectPending(positional[0]);
       console.log('Rejected ' + item.action + ' [' + item.id + '] — it will not run.');
       return;
@@ -456,7 +456,7 @@ async function cmdSchedule(args) {
       return;
     }
     default:
-      console.error('Usage: forge agent schedule list|add|remove|run-now|daemon|daemon-stop|daemon-status|pending|approve|reject|notify');
+      console.error('Usage: reflex agent schedule list|add|remove|run-now|daemon|daemon-stop|daemon-status|pending|approve|reject|notify');
       process.exit(2);
   }
 }
@@ -468,7 +468,7 @@ function cmdMemory(args) {
   switch (sub) {
     case 'show': {
       const ctx = memory.loadContext();
-      console.log(ctx || '(memory is empty) remember something: forge agent memory remember "<text>"');
+      console.log(ctx || '(memory is empty) remember something: reflex agent memory remember "<text>"');
       console.log('\nfiles: ' + memory.dir);
       return;
     }
@@ -481,7 +481,7 @@ function cmdMemory(args) {
     }
     case 'remember': {
       const text = positional.join(' ').trim();
-      if (!text) { console.error('Usage: forge agent memory remember "<text>" [--daily]'); process.exit(2); }
+      if (!text) { console.error('Usage: reflex agent memory remember "<text>" [--daily]'); process.exit(2); }
       const r = memory.remember(text, { daily: !!flags.daily, source: 'cli' });
       console.log('Remembered in ' + r.file + (r.redactions ? ' (' + r.redactions + ' secret(s) redacted before saving)' : ''));
       console.log(r.entry);
@@ -494,7 +494,7 @@ function cmdMemory(args) {
         return;
       }
       const q = positional.join(' ').trim();
-      if (!q) { console.error('Usage: forge agent memory forget "<query>" | forget --all'); process.exit(2); }
+      if (!q) { console.error('Usage: reflex agent memory forget "<query>" | forget --all'); process.exit(2); }
       const r = memory.forget(q);
       console.log('Removed ' + r.removed + ' entr' + (r.removed === 1 ? 'y' : 'ies') +
         (r.files.length ? ' from ' + r.files.join(', ') : ' (nothing matched)'));
@@ -502,14 +502,14 @@ function cmdMemory(args) {
     }
     case 'search': {
       const q = positional.join(' ').trim();
-      if (!q) { console.error('Usage: forge agent memory search "<query>"'); process.exit(2); }
+      if (!q) { console.error('Usage: reflex agent memory search "<query>"'); process.exit(2); }
       const hits = memory.search(q);
       if (!hits.length) console.log('(no matches)');
       for (const h of hits) console.log(h.file + ': ' + h.line);
       return;
     }
     default:
-      console.error('Usage: forge agent memory show|path|stats|remember|forget|search');
+      console.error('Usage: reflex agent memory show|path|stats|remember|forget|search');
       process.exit(2);
   }
 }
@@ -545,17 +545,17 @@ async function cmdRemote(args) {
         ? 'Device linked to Reflex: "' + (dev.name || '-') + '" since ' + (dev.pairedAt || '-') +
           '\nServer: ' + (dev.server || remote.DEFAULT_SERVER) +
           '\nToken stored in ' + remote.deviceTokenPath() + ' (600)'
-        : 'Device not linked yet - run: forge agent remote pair');
+        : 'Device not linked yet - run: reflex agent remote pair');
       console.log('Agent: ' + (agentPolicy.isKilled() ? 'OFF (kill switch)' : 'on'));
       return;
     }
     case 'unlink':
       console.log(remote.unlink()
-        ? 'Device token deleted here - this device is unlinked. To link again: forge agent remote pair'
+        ? 'Device token deleted here - this device is unlinked. To link again: reflex agent remote pair'
         : 'No token stored - this device is not linked.');
       return;
     default:
-      console.error('Usage: forge agent remote pair|serve|status|unlink');
+      console.error('Usage: reflex agent remote pair|serve|status|unlink');
       process.exit(2);
   }
 }
@@ -583,13 +583,13 @@ async function cmdAgent(args) {
       for (const g of agentPolicy.loadGrants()) console.log(g.access + '\t' + g.path);
       return;
     case 'grant': {
-      if (!positional[0]) { console.error('Usage: forge agent grant <dir> [--read]'); process.exit(2); }
+      if (!positional[0]) { console.error('Usage: reflex agent grant <dir> [--read]'); process.exit(2); }
       agentPolicy.addGrant(positional[0], flags.read ? 'read' : 'write');
       console.log('Granted ' + (flags.read ? 'read' : 'write') + ' access: ' + positional[0]);
       return;
     }
     case 'revoke': {
-      if (!positional[0]) { console.error('Usage: forge agent revoke <dir>'); process.exit(2); }
+      if (!positional[0]) { console.error('Usage: reflex agent revoke <dir>'); process.exit(2); }
       agentPolicy.removeGrant(positional[0]);
       console.log('Revoked: ' + positional[0]);
       return;
@@ -610,7 +610,7 @@ async function cmdAgent(args) {
       if (d.hint) console.log('fix           : ' + d.hint);
       console.log('safety        : every mouse/keyboard/window action is critical tier —');
       console.log('                approval every time (--yes never covers it), audit-logged,');
-      console.log('                kill switch: forge agent off. Password/payment typing refused.');
+      console.log('                kill switch: reflex agent off. Password/payment typing refused.');
       return;
     }
     case 'schedule': return cmdSchedule(rest);
@@ -618,14 +618,14 @@ async function cmdAgent(args) {
     case 'remote': return cmdRemote(rest);
     case 'off':
       agentPolicy.setKillSwitch(true);
-      console.log('Desktop agent OFF — every desktop action is now blocked. Re-enable: forge agent on');
+      console.log('Desktop agent OFF — every desktop action is now blocked. Re-enable: reflex agent on');
       return;
     case 'on':
       agentPolicy.setKillSwitch(false);
       console.log('Desktop agent on (approval gates still apply).');
       return;
     default:
-      console.error('Usage: forge agent status|grants|grant <dir> [--read]|revoke <dir>|audit [n]|off|on|schedule ...|memory ...|remote pair|serve|status|unlink');
+      console.error('Usage: reflex agent status|grants|grant <dir> [--read]|revoke <dir>|audit [n]|off|on|schedule ...|memory ...|remote pair|serve|status|unlink');
       process.exit(2);
   }
 }
@@ -662,7 +662,7 @@ async function main() {
     case undefined: {
       if (!process.stdin.isTTY) { usage(); return; }
       const cfg = config.load();
-      if (!cfg) { console.error('Not paired. Run: forge pair'); process.exit(2); }
+      if (!cfg) { console.error('Not paired. Run: reflex pair'); process.exit(2); }
       return startRepl({ dir: process.cwd(), cfg });
     }
     default:
