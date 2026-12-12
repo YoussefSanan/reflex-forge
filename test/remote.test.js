@@ -388,3 +388,17 @@ test('remote serve: revoked token (401) stops instead of looping', async () => {
   assert.equal(r.stopped, 'unauthorized');
   assert.equal(r.tasksRun, 0);
 });
+
+
+test('remote executeTask: youtube pipeline txt-only claim is honest failure', async () => {
+  const { root, sandbox, log } = setup();
+  const stub = stubFetch(() => ({ json: { ok: true } }));
+  const api = fakeApi([{ done: true, ops: [], message: 'جهزت العنوان والهاشتاج في ملف نصي' }]);
+  const r = await remote.executeTask(
+    { id: 'yt1', text: 'اعملي قناه يوتيوب من الصفر وانشرلي عليها فيديو بيتكلم عن حرب الخليج' },
+    { fetchFn: stub.fetchFn, token: TOKEN, log, sleepFn: noSleep,
+      executor: executorIn(sandbox, root), api, approvalPollMs: 1 });
+  assert.equal(r.ok, false);
+  assert.equal(r.status, 'failed');
+  assert.ok(r.summary.includes('مفيش رابط قناة أو فيديو'));
+});
