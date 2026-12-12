@@ -156,12 +156,12 @@ test('consequential clicks are critical tier in any language', () => {
   assert.equal(ex.tierFor('browser.click', { text: 'تأكيد الطلب' }), 'critical');
   assert.equal(ex.tierFor('browser.click', { text: 'ادفع الآن' }), 'critical');
   assert.equal(ex.tierFor('browser.click', { text: 'Send' }), 'critical');
-  assert.equal(ex.tierFor('browser.click', { text: 'Search' }), 'write');
-  assert.equal(ex.tierFor('browser.navigate', { url: 'https://x.com' }), 'write');
+  assert.equal(ex.tierFor('browser.click', { text: 'Search' }), 'read');
+  assert.equal(ex.tierFor('browser.navigate', { url: 'https://x.com' }), 'read');
   assert.equal(policy.isConsequential('browser.type', { text: 'Pay now' }), false);
 });
 
-test('remote: one routine approval covers navigation; ask answer flows back', async () => {
+test('remote: routine navigation needs no approval; ask answer flows back', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'reflex-parity-remote-'));
   process.env.REFLEX_AGENT_HOME = path.join(root, 'home');
   delete process.env.REFLEX_AGENT_OFF;
@@ -207,10 +207,8 @@ test('remote: one routine approval covers navigation; ask answer flows back', as
     { fetchFn, executor: exec, api, token: 'tok', dir: root,
       log: quiet, sleepFn: async () => {}, approvalPollMs: 1 });
   assert.equal(r.ok, true, r.summary);
-  // 1 routine (covers 3 ops) + 1 question + 1 critical pay click.
-  assert.equal(approvals.length, 3, JSON.stringify(approvals.map((a) => a.action + ':' + a.tier)));
-  assert.equal(approvals[0].tier, 'write');
-  assert.match(approvals[0].detail, /بتغطي خطوات المهمة العادية/);
-  assert.equal(approvals[1].tier, 'question');
-  assert.equal(approvals[2].tier, 'critical');
+  // Routine navigate/click/type: no approval. Only question + critical pay click.
+  assert.equal(approvals.length, 2, JSON.stringify(approvals.map((a) => a.action + ':' + a.tier)));
+  assert.equal(approvals[0].tier, 'question');
+  assert.equal(approvals[1].tier, 'critical');
 });
