@@ -43,6 +43,8 @@ test('instructions: full execution, no refusal, ask/approve gates', () => {
   assert.match(DESKTOP_INSTRUCTIONS, /user\.ask/);
   assert.match(DESKTOP_INSTRUCTIONS, /user\.approve/);
   assert.match(DESKTOP_INSTRUCTIONS, /FINAL total/);
+  // Server rejects instructions >4000 chars (2026-12-12: 4365 broke EVERY device task)
+  assert.ok(DESKTOP_INSTRUCTIONS.length <= 4000, 'instructions ' + DESKTOP_INSTRUCTIONS.length + ' > server limit 4000');
 });
 
 test('domain purchase from scratch: search, compare, cart, stop at payment approval', async () => {
