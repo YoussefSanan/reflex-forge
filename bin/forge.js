@@ -38,12 +38,18 @@ const scheduler = require('../lib/agent/scheduler');
 const { Memory } = require('../lib/agent/memory');
 const { DesktopController } = require('../lib/agent/desktop');
 const remote = require('../lib/agent/remote');
+// Windows cmd defaults to a legacy codepage: Arabic prints as ?????.
+// Switch the console to UTF-8 before anything is printed.
+if (process.platform === 'win32') {
+  try { require('child_process').execSync('chcp 65001 >nul', { stdio: 'inherit' }); } catch (e) { /* keep going */ }
+  try { process.stdout.setDefaultEncoding('utf8'); process.stderr.setDefaultEncoding('utf8'); } catch (e) { /* keep going */ }
+}
 const fs = require('fs');
 const { spawn } = require('child_process');
 
 function usage() {
   console.log([
-    'Reflex Code — بيسلّمك الشغل جاهز',
+    'Reflex Code - your work, delivered ready',
     'The autonomous coding agent for Reflex AI',
     '',
     '  forge                   interactive session (REPL) in this project',
@@ -519,7 +525,7 @@ async function cmdRemote(args) {
       return;
     case 'serve': {
       const ctrl = new AbortController();
-      const stop = () => { console.log('\nبيوقف استقبال المهام...'); ctrl.abort(); };
+      const stop = () => { console.log('\nStopping task receiver... (بيوقف استقبال المهام)');; ctrl.abort(); };
       process.once('SIGINT', stop);
       process.once('SIGTERM', stop);
       try {
@@ -536,17 +542,17 @@ async function cmdRemote(args) {
     case 'status': {
       const dev = remote.loadDevice();
       console.log(dev
-        ? 'الجهاز مربوط بريفلكس: «' + (dev.name || '-') + '» منذ ' + (dev.pairedAt || '-') +
-          '\nالسيرفر: ' + (dev.server || remote.DEFAULT_SERVER) +
-          '\nالتوكن محفوظ في ' + remote.deviceTokenPath() + ' (600)'
-        : 'الجهاز مش مربوط — شغّل: forge agent remote pair');
-      console.log('الوكيل: ' + (agentPolicy.isKilled() ? 'موقوف (مفتاح الإيقاف)' : 'شغال'));
+        ? 'Device linked to Reflex: "' + (dev.name || '-') + '" since ' + (dev.pairedAt || '-') +
+          '\nServer: ' + (dev.server || remote.DEFAULT_SERVER) +
+          '\nToken stored in ' + remote.deviceTokenPath() + ' (600)'
+        : 'Device not linked yet - run: forge agent remote pair');
+      console.log('Agent: ' + (agentPolicy.isKilled() ? 'OFF (kill switch)' : 'on'));
       return;
     }
     case 'unlink':
       console.log(remote.unlink()
-        ? 'اتمسح توكن الجهاز من هنا — الجهاز مبقاش مربوط. لإعادة الربط: forge agent remote pair'
-        : 'مفيش توكن محفوظ أصلًا — الجهاز مش مربوط.');
+        ? 'Device token deleted here - this device is unlinked. To link again: forge agent remote pair'
+        : 'No token stored - this device is not linked.');
       return;
     default:
       console.error('Usage: forge agent remote pair|serve|status|unlink');
