@@ -157,6 +157,11 @@ reflex agent memory show|search "<كلمة>"|forget "<كلمة>"
 npm install -g reflex-code-eg
 ```
 
+> **ويندوز (PowerShell):** سياسة التنفيذ بتمنع سكربت `npm.ps1` افتراضياً
+> (خطأ `PSSecurityException`). الحل: استخدم `npm.cmd install -g reflex-code-eg`
+> وبعده `reflex.cmd`، أو مرة واحدة شغّل
+> `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` وبعدها الأوامر العادية تشتغل.
+
 الأمر الأساسي هو `reflex`، ويظل `forge` متاحاً كاسم توافق قديم.
 
 ## تسجيل الدخول (مرة واحدة) — من المتصفح، زي Claude Code
