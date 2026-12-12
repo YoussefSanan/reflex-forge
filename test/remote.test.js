@@ -219,30 +219,40 @@ test('remote executeTask: read auto, critical relays every time even with autoYe
   assert.equal(fs.existsSync(path.join(sandbox, 'b.txt')), false);
 });
 
-test('remote executeTask: password-field typing refused, approval never requested', async () => {
+test('remote executeTask: password field pauses for user sign-in, secret never typed/sent', async () => {
   const { root, sandbox, log } = setup();
-  const stub = stubFetch(() => ({ json: { ok: true } }));
+  const stub = stubFetch((method, route) => {
+    if (route.endsWith('/approval')) return { json: { approvalId: 'ap-signin' } };
+    if (route === '/api/device/approvals/ap-signin') return { json: { status: 'approved' } };
+    return { json: { ok: true } };
+  });
   const exec = executorIn(sandbox, root);
   exec.browser = {
     locate: async () => ({ type: 'password', name: 'password', id: 'pw' }),
     type: async () => { throw new Error('must never be called'); },
+    detectSignIn: async () => ({ blocked: true, service: 'Google / YouTube' }),
+    waitForSignInClear: async () => true,
+    url: async () => 'https://www.youtube.com/',
+    evaluate: async () => 'YouTube',
     close: async () => {},
   };
   const api = fakeApi([
     { done: false, ops: [{ op: 'browser.type', selector: '#pw', value: 'my-real-password' }] },
-    { done: true, ops: [], message: 'refused' },
+    { done: true, ops: [], message: 'signed in and resumed https://www.youtube.com/' },
   ]);
   const r = await remote.executeTask({ id: 't5', text: 'سجل دخول' }, {
     fetchFn: stub.fetchFn, token: TOKEN, log, sleepFn: noSleep,
     executor: exec, api, approvalPollMs: 1,
   });
-  assert.equal(r.ok, false);
-  assert.equal(stub.calls.filter((c) => c.route.endsWith('/approval')).length, 0,
-    'approval must not even be requested for password typing');
+  assert.equal(r.ok, true, 'same task resumes after user sign-in');
+  const signinAsks = stub.calls.filter((c) => c.route.endsWith('/approval'));
+  assert.equal(signinAsks.length, 1);
+  assert.equal(signinAsks[0].body.action, 'browser.signin');
+  assert.match(signinAsks[0].body.detail, /خلصت تسجيل الدخول، كمّل/);
   assert.ok(!JSON.stringify(stub.calls.map((c) => c.body)).includes('my-real-password'),
     'typed secret must not travel to the server');
   const progress = stub.to('/api/device/tasks/t5/progress').map((c) => c.body.step);
-  assert.ok(progress.some((s) => s.includes('رفضت أكتب في حقل كلمة مرور')));
+  assert.ok(progress.some((s) => s.includes('مستنية تسجيل دخولك')));
 });
 
 test('remote executeTask: desktop typing detail hides the typed text', async () => {
@@ -401,4 +411,52 @@ test('remote executeTask: youtube pipeline txt-only claim is honest failure', as
   assert.equal(r.ok, false);
   assert.equal(r.status, 'failed');
   assert.ok(r.summary.includes('مفيش رابط قناة أو فيديو'));
+});
+
+test('remote executeTask: checkpoint + verifying phase + evidence from real results', async () => {
+  const { root, sandbox, log } = setup();
+  const stub = stubFetch((method, route) => {
+    if (route.endsWith('/approval')) return { json: { approvalId: 'ap9', status: 'approved' } };
+    return { json: { ok: true } };
+  });
+  const api = fakeApi([
+    { plan: 'write', done: false, ops: [{ op: 'fs.write', path: 'proof.txt', content: 'x' }] },
+    { done: true, ops: [], message: 'كتبت proof.txt واتأكدت' },
+  ]);
+  const r = await remote.executeTask({ id: 't-ev', text: 'اكتب ملف إثبات' }, {
+    fetchFn: stub.fetchFn, token: TOKEN, log, sleepFn: noSleep,
+    executor: executorIn(sandbox, root), api, approvalPollMs: 1,
+  });
+  assert.equal(r.ok, true);
+  const progress = stub.to('/api/device/tasks/t-ev/progress');
+  assert.ok(progress.every((c) => c.body.checkpoint && typeof c.body.checkpoint.steps === 'number'),
+    'every progress carries a checkpoint');
+  assert.ok(progress.some((c) => c.body.phase === 'verifying'),
+    'verifying phase posted before the result');
+  const result = stub.to('/api/device/tasks/t-ev/result')[0];
+  assert.equal(result.body.status, 'done');
+  assert.ok(Array.isArray(result.body.evidence) && result.body.evidence.length >= 1,
+    'result carries evidence, not just a summary');
+});
+
+test('remote executeTask: resumed task continues from checkpoint, no repeat', async () => {
+  const { root, sandbox, log } = setup();
+  const stub = stubFetch(() => ({ json: { ok: true } }));
+  let seenTask = null;
+  const r = await remote.executeTask({
+    id: 't-resume', text: 'نظم الملفات', resumed: true,
+    checkpoint: { step: 'نقلت ٥ ملفات', steps: 3 },
+    steps: [{ step: 'فتحت المجلد' }, { step: 'نقلت ٥ ملفات' }],
+  }, {
+    fetchFn: stub.fetchFn, token: TOKEN, log, sleepFn: noSleep,
+    executor: executorIn(sandbox, root),
+    api: fakeApi([]),
+    runTask: async (opts) => { seenTask = opts.task; return { ok: true, message: 'كملت من حيث وقفت https://example.com/done' }; },
+  });
+  assert.equal(r.ok, true);
+  assert.ok(seenTask.includes('استئناف بعد انقطاع'), 'planner told this is a resume');
+  assert.ok(seenTask.includes('نقلت ٥ ملفات'), 'checkpoint steps handed to planner');
+  assert.ok(seenTask.includes('متكررش'), 'planner told not to repeat done steps');
+  const result = stub.to('/api/device/tasks/t-resume/result')[0];
+  assert.ok(result.body.evidence.some((e) => e.kind === 'url'), 'url evidence extracted');
 });
