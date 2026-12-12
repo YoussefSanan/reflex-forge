@@ -37,6 +37,7 @@ const { runDesktopTask } = require('../lib/agent/loop');
 const scheduler = require('../lib/agent/scheduler');
 const { Memory } = require('../lib/agent/memory');
 const { DesktopController } = require('../lib/agent/desktop');
+const remote = require('../lib/agent/remote');
 const fs = require('fs');
 const { spawn } = require('child_process');
 
@@ -91,6 +92,9 @@ function usage() {
     '  forge agent memory remember "<text>" [--daily]',
     '  forge agent memory forget "<query>" | forget --all',
     '  forge agent memory search "<query>"',
+    '  forge agent remote pair [--name x]   link this machine as a Reflex device',
+    '  forge agent remote serve [--dir path]  receive tasks from Reflex (approval-gated)',
+    '  forge agent remote status|unlink     device link state / remove the token',
     '',
     'Reflex Code is included with the monthly Reflex Prime / Reflex Apex plans;',
     'the free Reflex plan includes a monthly trial of Reflex Code actions.',
@@ -505,6 +509,51 @@ function cmdMemory(args) {
 }
 
 
+async function cmdRemote(args) {
+  const [sub, ...rest] = args;
+  const { flags } = parseFlags(rest);
+  const server = flags.base || undefined; // --base overrides $REFLEX_SERVER
+  switch (sub) {
+    case 'pair':
+      await remote.pair({ server, name: flags.name });
+      return;
+    case 'serve': {
+      const ctrl = new AbortController();
+      const stop = () => { console.log('\nبيوقف استقبال المهام...'); ctrl.abort(); };
+      process.once('SIGINT', stop);
+      process.once('SIGTERM', stop);
+      try {
+        await remote.serve({
+          server, name: flags.name, signal: ctrl.signal,
+          dir: flags.dir ? path.resolve(flags.dir) : process.cwd(),
+        });
+      } finally {
+        process.removeListener('SIGINT', stop);
+        process.removeListener('SIGTERM', stop);
+      }
+      return;
+    }
+    case 'status': {
+      const dev = remote.loadDevice();
+      console.log(dev
+        ? 'الجهاز مربوط بريفلكس: «' + (dev.name || '-') + '» منذ ' + (dev.pairedAt || '-') +
+          '\nالسيرفر: ' + (dev.server || remote.DEFAULT_SERVER) +
+          '\nالتوكن محفوظ في ' + remote.deviceTokenPath() + ' (600)'
+        : 'الجهاز مش مربوط — شغّل: forge agent remote pair');
+      console.log('الوكيل: ' + (agentPolicy.isKilled() ? 'موقوف (مفتاح الإيقاف)' : 'شغال'));
+      return;
+    }
+    case 'unlink':
+      console.log(remote.unlink()
+        ? 'اتمسح توكن الجهاز من هنا — الجهاز مبقاش مربوط. لإعادة الربط: forge agent remote pair'
+        : 'مفيش توكن محفوظ أصلًا — الجهاز مش مربوط.');
+      return;
+    default:
+      console.error('Usage: forge agent remote pair|serve|status|unlink');
+      process.exit(2);
+  }
+}
+
 async function cmdAgent(args) {
   const [sub, ...rest] = args;
   const { flags, positional } = parseFlags(rest);
@@ -560,6 +609,7 @@ async function cmdAgent(args) {
     }
     case 'schedule': return cmdSchedule(rest);
     case 'memory': return cmdMemory(rest);
+    case 'remote': return cmdRemote(rest);
     case 'off':
       agentPolicy.setKillSwitch(true);
       console.log('Desktop agent OFF — every desktop action is now blocked. Re-enable: forge agent on');
@@ -569,7 +619,7 @@ async function cmdAgent(args) {
       console.log('Desktop agent on (approval gates still apply).');
       return;
     default:
-      console.error('Usage: forge agent status|grants|grant <dir> [--read]|revoke <dir>|audit [n]|off|on|schedule ...|memory ...');
+      console.error('Usage: forge agent status|grants|grant <dir> [--read]|revoke <dir>|audit [n]|off|on|schedule ...|memory ...|remote pair|serve|status|unlink');
       process.exit(2);
   }
 }
@@ -597,6 +647,11 @@ async function main() {
     case '-h':
     case 'help':
       usage();
+      return;
+    case '--version':
+    case '-v':
+    case 'version':
+      console.log('reflex-code-eg ' + require('../package.json').version);
       return;
     case undefined: {
       if (!process.stdin.isTTY) { usage(); return; }
