@@ -14,7 +14,7 @@
     "test": "node --test test/*.test.js"
   },
   "type": "commonjs",
-  "version": "0.7.17",
+  "version": "0.7.18",
   "homepage": "https://reflexai.online/code",
   "files": [
     "bin",

@@ -186,7 +186,7 @@ test('loop: vision says not-done -> loop continues instead of accepting', async 
   assert.equal(verifyCalls, 2);
 });
 
-test('executor: browser.clickAt is write-tier and refuses password field point', async () => {
+test('executor: browser.clickAt routine and refuses password field point', { timeout: 20000 }, async () => {
   const root = tmp();
   const sandbox = path.join(root, 'project');
   fs.mkdirSync(sandbox, { recursive: true });
@@ -194,19 +194,20 @@ test('executor: browser.clickAt is write-tier and refuses password field point',
   process.env.REFLEX_CHROME_NO_SANDBOX = '1';
   const page = path.join(sandbox, 'page.html');
   fs.writeFileSync(page, '<!doctype html><meta charset="utf-8"><title>T</title><body style="margin:0">' +
-    '<input id="pw" type="password" style="position:absolute;left:100px;top:100px;width:200px;height:40px">' +
+    '<input id="pw" type="text" autocomplete="cc-number" style="position:absolute;left:100px;top:100px;width:200px;height:40px">' +
     '<button id="go" style="position:absolute;left:100px;top:200px;width:200px;height:40px" ' +
     'onclick="document.title=\'clicked\'">Go</button></body>');
   const audit = createAudit(path.join(root, 'audit.jsonl'));
   const denied = new Executor({ sandboxDir: sandbox, audit, grants: [], confirm: async () => false });
   const blocked = await denied.execute('browser.clickAt', { x: 200, y: 220 });
-  assert.equal(blocked.blocked, true, 'clickAt needs approval (write tier)');
+  assert.equal(blocked.blocked, true, JSON.stringify(blocked));
   await denied.closeBrowser();
 
-  const exec = new Executor({ sandboxDir: sandbox, audit, grants: [], confirm: async () => true });
+  const exec = new Executor({ sandboxDir: sandbox, audit, grants: [], confirm: async () => true,
+    onSignIn: async () => ({ ok: true }) });
   let r = await exec.execute('browser.navigate', { url: 'file://' + page });
   assert.equal(r.ok, true);
-  r = await exec.execute('browser.clickAt', { x: 200, y: 120 }); // on password field
+  r = await exec.execute('browser.clickAt', { x: 200, y: 120 }); // on payment field
   assert.equal(r.ok, false);
   assert.match(r.error, /REFUSED/);
   r = await exec.execute('browser.clickAt', { x: 200, y: 220 }); // on button

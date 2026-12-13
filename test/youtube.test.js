@@ -49,3 +49,11 @@ test('obstacle protocol + playbook in instructions', () => {
   assert.match(DESKTOP_INSTRUCTIONS, /ONE TAB ONLY/);
   assert.match(DESKTOP_INSTRUCTIONS, /user\.ask for it/);
 });
+
+test('youtube: studio + consent states classified', () => {
+  assert.equal(yt.classifyPage('https://studio.youtube.com/channel/UCx', 'إنشاء').state, 'studio');
+  assert.match(yt.classifyPage('https://studio.youtube.com/', '').next, /browser\.upload/);
+  assert.equal(yt.classifyPage('https://www.youtube.com/', 'Reject all Accept all').state, 'consent');
+  assert.match(yt.PLAYBOOK, /browser\.upload/);
+  assert.match(yt.PLAYBOOK, /unlisted first/);
+});
