@@ -225,11 +225,18 @@ test('remote executeTask: password field pauses for user sign-in, secret never t
   const { root, sandbox, log } = setup();
   const stub = stubFetch((method, route) => {
     if (route.endsWith('/approval')) return { json: { approvalId: 'ap-signin' } };
-    if (route === '/api/device/approvals/ap-signin') return { json: { status: 'approved' } };
+    if (route === '/api/device/approvals/ap-signin') {
+      stub._signinPolls = (stub._signinPolls || 0) + 1;
+      return stub._signinPolls === 1
+        ? { json: { status: 'pending', answer: JSON.stringify({ intent: 'open_signin', email: 'owner@example.com' }) } }
+        : { json: { status: 'approved' } };
+    }
     return { json: { ok: true } };
   });
   const exec = executorIn(sandbox, root);
+  let preparedEmail = null;
   exec.browser = {
+    prepareSignIn: async (email) => { preparedEmail = email; return { prepared: true, emailFilled: true }; },
     locate: async () => ({ type: 'password', name: 'password', id: 'pw' }),
     type: async () => { throw new Error('must never be called'); },
     detectSignIn: async () => ({ blocked: true, service: 'Google / YouTube' }),
@@ -255,6 +262,8 @@ test('remote executeTask: password field pauses for user sign-in, secret never t
     'typed secret must not travel to the server');
   const progress = stub.to('/api/device/tasks/t5/progress').map((c) => c.body.step);
   assert.ok(progress.some((s) => s.includes('مستنية تسجيل دخولك')));
+  assert.equal(preparedEmail, 'owner@example.com', 'card opens device Chrome and prefills email only');
+  assert.ok(progress.some((s) => s.includes('فتحت تسجيل الدخول في كروم')));
 });
 
 test('remote executeTask: desktop typing detail hides the typed text', async () => {
