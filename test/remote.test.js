@@ -101,8 +101,9 @@ test('remote pair: denied and expired stop with a clear error', async () => {
   }
 });
 
-test('remote executeTask: write relays approval, approved runs, progress+result posted', async () => {
+test('remote executeTask: routine write needs NO approval; critical delete relays, approved runs', async () => {
   const { root, sandbox, logs, log } = setup();
+  fs.writeFileSync(path.join(sandbox, 'old.txt'), 'قديم');
   let approvalPolls = 0;
   const stub = stubFetch((method, route) => {
     if (route === '/api/device/tasks/t1/approval') return { json: { approvalId: 'ap1' } };
@@ -113,7 +114,7 @@ test('remote executeTask: write relays approval, approved runs, progress+result 
     return { json: { ok: true } };
   });
   const api = fakeApi([
-    { plan: 'write', done: false, ops: [{ op: 'fs.write', path: 'note.txt', content: 'محتوى سري ميتسربش' }] },
+    { plan: 'write', done: false, ops: [{ op: 'fs.write', path: 'note.txt', content: 'محتوى سري ميتسربش' }, { op: 'fs.delete', path: 'old.txt' }] },
     { done: true, ops: [], message: 'كتبت الملف واتأكدت منه' },
   ]);
   const r = await remote.executeTask({ id: 't1', text: 'اكتب ملف' }, {
@@ -124,9 +125,9 @@ test('remote executeTask: write relays approval, approved runs, progress+result 
   assert.equal(fs.readFileSync(path.join(sandbox, 'note.txt'), 'utf8'), 'محتوى سري ميتسربش');
   const approvals = stub.to('/api/device/tasks/t1/approval');
   assert.equal(approvals.length, 1);
-  assert.equal(approvals[0].body.action, 'fs.write');
-  assert.equal(approvals[0].body.tier, 'write');
-  assert.ok(approvals[0].body.detail.includes('note.txt'));
+  assert.equal(approvals[0].body.action, 'fs.delete');
+  assert.equal(approvals[0].body.tier, 'critical');
+  assert.ok(approvals[0].body.detail.includes('old.txt'));
   assert.ok(!approvals[0].body.detail.includes('محتوى سري'), 'file content must not travel in detail');
   assert.equal(approvals[0].headers.Authorization, 'Bearer ' + TOKEN);
   const progress = stub.to('/api/device/tasks/t1/progress').map((c) => c.body.step);
@@ -142,15 +143,16 @@ test('remote executeTask: write relays approval, approved runs, progress+result 
   assert.ok(!logs.join('\n').includes(TOKEN));
 });
 
-test('remote executeTask: rejected approval blocks the write, result failed', async () => {
+test('remote executeTask: rejected approval blocks the delete, result failed', async () => {
   const { root, sandbox, log } = setup();
+  fs.writeFileSync(path.join(sandbox, 'nope.txt'), 'x');
   const stub = stubFetch((method, route) => {
     if (route.endsWith('/approval')) return { json: { approvalId: 'ap2' } };
     if (route === '/api/device/approvals/ap2') return { json: { status: 'rejected' } };
     return { json: { ok: true } };
   });
   const api = fakeApi([
-    { done: false, ops: [{ op: 'fs.write', path: 'nope.txt', content: 'x' }] },
+    { done: false, ops: [{ op: 'fs.delete', path: 'nope.txt' }] },
     { done: true, ops: [], message: 'المستخدم رفض' },
   ]);
   const r = await remote.executeTask({ id: 't2', text: 'اكتب' }, {
@@ -158,7 +160,7 @@ test('remote executeTask: rejected approval blocks the write, result failed', as
     executor: executorIn(sandbox, root), api, approvalPollMs: 1,
   });
   assert.equal(r.ok, false);
-  assert.equal(fs.existsSync(path.join(sandbox, 'nope.txt')), false);
+  assert.equal(fs.existsSync(path.join(sandbox, 'nope.txt')), true);
   const result = stub.to('/api/device/tasks/t2/result')[0];
   assert.equal(result.body.status, 'failed');
   assert.ok(result.body.summary.includes('اترفضت'));
@@ -172,7 +174,7 @@ test('remote executeTask: approval timeout counts as reject', async () => {
     return { json: { ok: true } };
   });
   const api = fakeApi([
-    { done: false, ops: [{ op: 'shell.run', command: 'touch hacked.txt' }] },
+    { done: false, ops: [{ op: 'shell.run', command: 'rm hacked.txt' }] },
     { done: true, ops: [], message: 'no answer' },
   ]);
   const r = await remote.executeTask({ id: 't3', text: 'شغل أمر' }, {
@@ -182,7 +184,7 @@ test('remote executeTask: approval timeout counts as reject', async () => {
   });
   assert.equal(r.ok, false);
   assert.equal(fs.existsSync(path.join(sandbox, 'hacked.txt')), false);
-  assert.equal(stub.to('/api/device/tasks/t3/approval')[0].body.tier, 'write');
+  assert.equal(stub.to('/api/device/tasks/t3/approval')[0].body.tier, 'critical');
   const progress = stub.to('/api/device/tasks/t3/progress').map((c) => c.body.step);
   assert.ok(progress.some((s) => s.includes('خلص وقت انتظار الموافقة')));
 });
