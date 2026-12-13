@@ -293,7 +293,7 @@ async function cmdRun(args) {
     dir,
     task,
     cmd: flags.cmd,
-    maxIter: Number.isFinite(flags.max) && flags.max > 0 ? flags.max : 5,
+    maxIter: Number.isFinite(flags.max) && flags.max > 0 ? flags.max : 8,
     dry: !!flags.dry,
     useGit: !flags.noGit,
     mode,

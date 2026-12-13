@@ -76,7 +76,7 @@ test('remote pair: shows code, polls, saves token 0600, never logs it', async ()
   assert.equal(r.deviceId, 'dev-1');
   assert.equal(openedUrl, 'https://reflexai.online/?pair=ABCD-1234');
   assert.ok(logs.join('\n').includes('ABCD-1234'));
-  assert.ok(logs.join('\n').includes('Opening your browser'));
+  assert.ok(logs.join('\n').includes('اربط الجهاز'), 'Arabic one-approval instruction');
   assert.ok(!logs.join('\n').includes(TOKEN), 'token must never be logged');
   assert.ok(!logs.join('\n').includes('pair-secret-xyz'), 'pair secret must never be logged');
   const mode = fs.statSync(remote.deviceTokenPath()).mode & 0o777;
@@ -97,7 +97,7 @@ test('remote pair: denied and expired stop with a clear error', async () => {
       : { json: { status } });
     await assert.rejects(
       remote.pair({ fetchFn: stub.fetchFn, log, sleepFn: noSleep }),
-      /Linking was rejected|Link code expired/);
+      /الربط اترفض|الربط ماكملش/);
   }
 });
 
