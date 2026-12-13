@@ -469,5 +469,6 @@ test('remote executeTask: resumed task continues from checkpoint, no repeat', as
   assert.ok(seenTask.includes('نقلت ٥ ملفات'), 'checkpoint steps handed to planner');
   assert.ok(seenTask.includes('متكررش'), 'planner told not to repeat done steps');
   const result = stub.to('/api/device/tasks/t-resume/result')[0];
-  assert.ok(result.body.evidence.some((e) => e.kind === 'url'), 'url evidence extracted');
+  assert.ok(!(result.body.evidence || []).some((e) => e.kind === 'url'),
+    'planner-written URL in summary is NOT evidence');
 });
