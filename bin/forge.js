@@ -119,6 +119,8 @@ function parseFlags(args) {
     else if (a === '--dir') flags.dir = args[++i];
     else if (a === '--cmd') flags.cmd = args[++i];
     else if (a === '--max') flags.max = parseInt(args[++i], 10);
+    else if (a === '--resume') flags.resume = true;
+    else if (a === '--timeout') flags.timeoutSec = parseInt(args[++i], 10);
     else if (a === '--mode') flags.mode = args[++i];
     else if (a === '--base') flags.base = args[++i];
     else if (a === '--desktop') flags.desktop = true;
@@ -298,6 +300,9 @@ async function cmdRun(args) {
     useGit: !flags.noGit,
     mode,
     confirm,
+    resume: !!flags.resume,
+    testTimeoutMs: Number.isFinite(flags.timeoutSec) && flags.timeoutSec > 0
+      ? Math.min(flags.timeoutSec, 1800) * 1000 : null,
     onApiCall: gate.kind === 'trial' ? (n) => entitlement.recordActions(cfg, n) : null,
   });
   console.log('');
@@ -305,7 +310,12 @@ async function cmdRun(args) {
   console.log('result    : ' + (result.ok ? 'COMPLETE' : 'NOT COMPLETE (' + (result.reason || 'see log') + ')'));
   console.log('iterations: ' + result.iterations + ', api calls: ' + result.apiCalls);
   console.log('changed   : ' + (result.changed.length ? result.changed.join(', ') : '(nothing)'));
-  if (result.lastTest) console.log('tests     : `' + result.lastTest.cmd + '` exit ' + result.lastTest.code);
+  if (result.lastTest) console.log('tests     : `' + result.lastTest.cmd + '` ' +
+    (result.lastTest.timedOut ? 'TIMED OUT (not a test verdict)' : 'exit ' + result.lastTest.code));
+  console.log(result.ok
+    ? 'خلصت واتأكدت: ' + (result.changed.length ? 'غيّرت ' + result.changed.join(', ') : 'مافيش ملفات اتغيرت') +
+      (result.lastTest ? '، والاختبارات ' + (result.lastTest.code === 0 && !result.lastTest.timedOut ? 'نجحت' : 'مش مؤكدة') : '، ومافيش أمر اختبار أتحقق بيه') + '.'
+    : 'مكملتش المرة دي — شغّل نفس الأمر مع --resume وأنا أكمل من حيث وقفت من غير ما أعيد الشغل.');
   process.exit(result.ok ? 0 : 1);
 }
 

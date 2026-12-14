@@ -14,12 +14,13 @@
     "test": "node --test test/*.test.js"
   },
   "type": "commonjs",
-  "version": "0.7.20",
+  "version": "0.7.21",
   "homepage": "https://reflexai.online/code",
   "files": [
     "bin",
     "lib",
     "README.md",
-    "examples"
+    "examples",
+    "setup-wan.js"
   ]
 }
