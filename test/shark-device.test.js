@@ -51,7 +51,11 @@ test('pair: already linked machine does NOT mint a duplicate device', async () =
 test('pair: expired code auto-retries with a fresh code, then links with account label', async () => {
   const { logs, log } = setup();
   let starts = 0;
+  /* Updated 2026-12-15 (intentional new behaviour): after minting,
+   * pair confirms with a heartbeat bearing the NEW token before
+   * claiming success; the stub answers it 200 like a real server. */
   const stub = stubFetch((route) => {
+    if (route === '/api/device/heartbeat') return { json: { ok: true, online: true } };
     if (route === '/api/device/pair/start') {
       starts++;
       return { json: { code: 'CODE-' + starts, deviceSecret: 's' + starts, pollIntervalMs: 1 } };
@@ -73,8 +77,18 @@ test('pair: expired code auto-retries with a fresh code, then links with account
 
 test('pair: revoked old token falls through to a fresh link', async () => {
   const { log } = setup();
+  /* Updated 2026-12-15 (intentional new behaviour): heartbeat is
+   * now probed twice — the OLD token (401, revoked) and, after the
+   * fresh mint, a confirming heartbeat with the NEW token (200).
+   * The stub distinguishes them by call order. */
+  let heartbeats = 0;
   const stub = stubFetch((route) => {
-    if (route === '/api/device/heartbeat') return { status: 401, json: {} };
+    if (route === '/api/device/heartbeat') {
+      heartbeats++;
+      return heartbeats === 1
+        ? { status: 401, json: {} }
+        : { json: { ok: true, online: true } };
+    }
     if (route === '/api/device/pair/start') return { json: { code: 'AAAA-BBBB', deviceSecret: 's', pollIntervalMs: 1 } };
     return { json: { deviceToken: 'tok3', deviceId: 3 } };
   });
@@ -84,6 +98,8 @@ test('pair: revoked old token falls through to a fresh link', async () => {
   });
   assert.equal(r.deviceId, 3);
   assert.ok(!r.alreadyLinked);
+  assert.equal(r.verified, true, 'fresh link confirmed by heartbeat');
+  assert.equal(heartbeats, 2, 'old-token probe + new-token confirmation');
 });
 
 test('serve lock: second runner is refused, stale lock is taken over', async () => {

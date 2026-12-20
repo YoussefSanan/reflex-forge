@@ -56,7 +56,16 @@ const noSleep = async () => {};
 test('remote pair: shows code, polls, saves token 0600, never logs it', async () => {
   const { logs, log } = setup();
   let polls = 0;
-  const stub = stubFetch((method, route, body) => {
+  /* Updated 2026-12-15 (intentional new behaviour): pair success is
+   * announced only after a confirming 2xx heartbeat with the NEW
+   * token, so the stub must answer that heartbeat — a minted token
+   * alone no longer proves the device shows online. */
+  const stub = stubFetch((method, route, body, calls) => {
+    if (route === '/api/device/heartbeat') {
+      assert.equal(calls[calls.length - 1].headers.Authorization, 'Bearer ' + TOKEN,
+        'confirming heartbeat carries the newly minted token');
+      return { json: { ok: true, online: true } };
+    }
     if (route === '/api/device/pair/start') {
       assert.equal(body.platform, process.platform);
       assert.ok(Array.isArray(body.capabilities));
@@ -74,6 +83,8 @@ test('remote pair: shows code, polls, saves token 0600, never logs it', async ()
   let openedUrl = null;
   const r = await remote.pair({ fetchFn: stub.fetchFn, log, sleepFn: noSleep, name: 'جهاز الاختبار', openBrowserFn: (u) => { openedUrl = u; } });
   assert.equal(r.deviceId, 'dev-1');
+  assert.equal(r.verified, true, 'success claimed only after confirming heartbeat');
+  assert.equal(stub.to('/api/device/heartbeat').length, 1);
   assert.equal(openedUrl, 'https://reflexai.online/?pair=ABCD-1234');
   assert.ok(logs.join('\n').includes('ABCD-1234'));
   assert.ok(logs.join('\n').includes('اربط الجهاز'), 'Arabic one-approval instruction');
@@ -101,15 +112,23 @@ test('remote pair: denied and expired stop with a clear error', async () => {
   }
 });
 
-test('remote executeTask: routine write needs NO approval; critical delete relays, approved runs', async () => {
+/* Updated 2026-12-15 (intentional new behaviour): the routine
+ * bypass is gone — fs.write is never-auto like fs.delete, so this
+ * task now relays TWO bound approvals (write + delete), each
+ * decided separately. The old expectation (write free, 1 approval)
+ * described the removed bypass, not a safety property. */
+test('remote executeTask: write AND delete each relay approval (no routine bypass), approved run', async () => {
   const { root, sandbox, logs, log } = setup();
   fs.writeFileSync(path.join(sandbox, 'old.txt'), 'قديم');
-  let approvalPolls = 0;
+  let approvalSeq = 0;
+  const pollsById = {};
   const stub = stubFetch((method, route) => {
-    if (route === '/api/device/tasks/t1/approval') return { json: { approvalId: 'ap1' } };
-    if (route === '/api/device/approvals/ap1') {
-      approvalPolls++;
-      return { json: { status: approvalPolls < 2 ? 'pending' : 'approved' } };
+    if (route === '/api/device/tasks/t1/approval') {
+      return { json: { approvalId: 'ap1-' + (++approvalSeq) } };
+    }
+    if (route.startsWith('/api/device/approvals/ap1-')) {
+      pollsById[route] = (pollsById[route] || 0) + 1;
+      return { json: { status: pollsById[route] < 2 ? 'pending' : 'approved' } };
     }
     return { json: { ok: true } };
   });
@@ -124,10 +143,12 @@ test('remote executeTask: routine write needs NO approval; critical delete relay
   assert.equal(r.ok, true);
   assert.equal(fs.readFileSync(path.join(sandbox, 'note.txt'), 'utf8'), 'محتوى سري ميتسربش');
   const approvals = stub.to('/api/device/tasks/t1/approval');
-  assert.equal(approvals.length, 1);
-  assert.equal(approvals[0].body.action, 'fs.delete');
-  assert.equal(approvals[0].body.tier, 'critical');
-  assert.ok(approvals[0].body.detail.includes('old.txt'));
+  assert.equal(approvals.length, 2, 'write + delete: one bound approval each');
+  assert.equal(approvals[0].body.action, 'fs.write');
+  assert.equal(approvals[1].body.action, 'fs.delete');
+  assert.equal(approvals[1].body.tier, 'critical');
+  assert.ok(approvals[1].body.detail.includes('old.txt'));
+  assert.equal(fs.existsSync(path.join(sandbox, 'old.txt')), false);
   assert.ok(!approvals[0].body.detail.includes('محتوى سري'), 'file content must not travel in detail');
   assert.equal(approvals[0].headers.Authorization, 'Bearer ' + TOKEN);
   const progress = stub.to('/api/device/tasks/t1/progress').map((c) => c.body.step);

@@ -76,10 +76,33 @@ test('executeTask: shell + copy results become real evidence; result retries a 5
   const { root, sandbox, log } = setup();
   fs.writeFileSync(path.join(sandbox, 'a.txt'), 'x');
   let resultCalls = 0;
-  const stub = stubFetch((route) => {
+  /* Updated 2026-12-15 (intentional new behaviour): fs.copy and
+   * shell.run are never-auto, so each needs a REAL bound approval
+   * (unique id, content hash over the exact params, expiry,
+   * single-use) relayed and polled — the old bare {ok:true} stub
+   * carried no approvalId, so the runner rightly refused. This
+   * stub mirrors the server contract instead of weakening it. */
+  const policy = require('../lib/agent/policy');
+  const approvals = new Map();
+  let approvalSeq = 0;
+  const stub = stubFetch((route, body) => {
     if (route.endsWith('/result')) {
       resultCalls++;
       return resultCalls < 2 ? { status: 503, json: {} } : { json: { ok: true } };
+    }
+    if (route.endsWith('/approval')) {
+      const approvalId = 'ap-e1-' + (++approvalSeq);
+      const contentHash = policy.approvalContentHash(
+        'e1', null, body.action, body.detail, body.params || null);
+      const expiresAt = Date.now() + 60000;
+      approvals.set(approvalId, { contentHash, expiresAt, action: body.action });
+      return { json: { approvalId, contentHash, expiresAt, status: 'pending' } };
+    }
+    if (route.startsWith('/api/device/approvals/')) {
+      const rec = approvals.get(route.split('/').pop());
+      if (!rec) return { status: 404, json: {} };
+      return { json: { status: 'approved', contentHash: rec.contentHash,
+        expiresAt: rec.expiresAt, consumed: false } };
     }
     return { json: { ok: true } };
   });
@@ -100,6 +123,8 @@ test('executeTask: shell + copy results become real evidence; result retries a 5
     fetchFn: stub.fetchFn, token: 'tok', log, sleepFn: noSleep, executor, api,
   });
   assert.equal(r.ok, true);
+  assert.equal(approvals.size, 2, 'copy + shell: one bound approval each');
+  assert.deepEqual([...approvals.values()].map((a) => a.action), ['fs.copy', 'shell.run']);
   assert.equal(r.resultPosted, true, 'result survived the 503 via retry');
   const results = stub.to('/api/device/tasks/e1/result');
   assert.equal(results.length, 2);

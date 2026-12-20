@@ -28,9 +28,25 @@ test('authorize: read-only blocks mutations, allows reads', async () => {
   assert.strictEqual((await authorize(dir, { op: 'read', path: 'a.txt' }, 'read-only')).allowed, true);
 });
 
-test('authorize: auto allows everything validated', async () => {
+/* Updated 2026-12-15 (intentional new behaviour): delete/run are
+ * never-auto — auto mode covers routine write/edit only, and
+ * delete/shell need an explicit confirm in EVERY mode. The old
+ * expectation (auto allows delete) described the removed bypass. */
+test('authorize: auto allows routine writes; delete/run are never-auto', async () => {
   const dir = tmp();
-  assert.strictEqual((await authorize(dir, { op: 'delete', path: 'a.txt' }, 'auto')).allowed, true);
+  assert.strictEqual((await authorize(dir, { op: 'write', path: 'a.txt', content: 'x' }, 'auto')).allowed, true);
+  assert.strictEqual((await authorize(dir, { op: 'delete', path: 'a.txt' }, 'auto')).allowed, false,
+    'delete without a confirmer is refused even in auto');
+  assert.strictEqual((await authorize(dir, { op: 'run', command: 'ls' }, 'auto')).allowed, false,
+    'shell without a confirmer is refused even in auto');
+  // With an explicit confirmer, the exact op can still be approved.
+  let asked = null;
+  const yes = await authorize(dir, { op: 'delete', path: 'a.txt' }, 'auto',
+    async (op) => { asked = op; return true; });
+  assert.strictEqual(yes.allowed, true);
+  assert.strictEqual(asked.op, 'delete');
+  const no = await authorize(dir, { op: 'run', command: 'ls' }, 'auto', async () => false);
+  assert.strictEqual(no.allowed, false);
 });
 
 test('authorize: ask consults the confirmer with a diff preview', async () => {

@@ -98,9 +98,14 @@ function usage() {
     '  reflex agent memory remember "<text>" [--daily]',
     '  reflex agent memory forget "<query>" | forget --all',
     '  reflex agent memory search "<query>"',
-    '  reflex agent remote pair [--name x]   link this machine as a Reflex device',
+    '  reflex connect           zero-friction: auto-link (one browser approval) + stay connected, auto-reconnect',
+    '  reflex agent remote auto-link [--no-open]  link automatically; valid link reconnects as same device',
+    '  reflex agent remote run  auto-link + serve with automatic reconnection (Windows Startup entry)',
+    '  reflex agent remote pair [--name x] [--force]  link this machine as a Reflex device',
     '  reflex agent remote serve [--dir path]  receive tasks from Reflex (approval-gated)',
     '  reflex agent remote status|unlink     device link state / remove the token',
+    '  reflex agent remote doctor            honest link diagnosis + next step (no secrets)',
+    '  reflex doctor                         same as: reflex agent remote doctor',
     '',
     'Reflex Code is included with the monthly Reflex Prime / Reflex Apex plans;',
     'the free Reflex plan includes a monthly trial of Reflex Code actions.',
@@ -141,6 +146,7 @@ function parseFlags(args) {
     else if (a === '--webhook') flags.webhook = args[++i];
     else if (a === '--telegram-chat') flags.telegramChat = args[++i];
     else if (a === '--show') flags.show = true;
+    else if (a === '--force') flags.force = true;
     else positional.push(a);
   }
   return { flags, positional };
@@ -525,14 +531,73 @@ function cmdMemory(args) {
 }
 
 
+/** Interactive re-link choice when the stored token belongs to
+ * another account/server. Non-interactive (installer) returns
+ * undefined so pair() applies its stated safe default. */
+function confirmRelinkPrompt(info) {
+  if (!process.stdin.isTTY || !process.stdout.isTTY) return undefined;
+  const readline = require('readline');
+  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+  return new Promise((resolve) => {
+    rl.question('تربط الجهاز من جديد هنا؟ اكتب y للربط من جديد، أو أي حاجة تانية للإبقاء على الربط الموجود: ',
+      (answer) => { rl.close(); resolve(/^y(es)?$/i.test(String(answer).trim())); });
+  });
+}
+
 async function cmdRemote(args) {
   const [sub, ...rest] = args;
   const { flags } = parseFlags(rest);
-  const server = flags.base || undefined; // --base overrides $REFLEX_SERVER
+  /* Installer settings (no secrets) supply defaults; explicit
+   * flags and $REFLEX_SERVER still win via serverBase order:
+   * flag > settings here, env inside serverBase when unset. */
+  const settings = require('../lib/settings').loadSettings();
+  const server = flags.base ||
+    (process.env.REFLEX_SERVER ? undefined : settings.server) || undefined;
+  if (!flags.name && settings.deviceName) flags.name = settings.deviceName;
   switch (sub) {
-    case 'pair':
-      await remote.pair({ server, name: flags.name });
+    case 'auto-link': {
+      const { autoLink } = require('../lib/autolink');
+      const ctrl = new AbortController();
+      const stop = () => ctrl.abort();
+      process.once('SIGINT', stop);
+      process.once('SIGTERM', stop);
+      try {
+        const r = await autoLink({ server, name: flags.name, force: !!flags.force,
+          open: !rest.includes('--no-open'), signal: ctrl.signal });
+        process.exitCode = r.connected ? 0 : (r.state === 'cancelled' ? 5 : 4);
+      } finally {
+        process.removeListener('SIGINT', stop);
+        process.removeListener('SIGTERM', stop);
+      }
       return;
+    }
+    case 'run':
+    case 'connect': {
+      const { runAgent } = require('../lib/agent/supervisor');
+      const ctrl = new AbortController();
+      const stop = () => { console.log('\nStopping Reflex agent... (بيوقف الاتصال)'); ctrl.abort(); };
+      process.once('SIGINT', stop);
+      process.once('SIGTERM', stop);
+      try {
+        await runAgent({ server, name: flags.name, signal: ctrl.signal,
+          open: !rest.includes('--no-open'),
+          dir: flags.dir ? path.resolve(flags.dir) : process.cwd() });
+      } finally {
+        process.removeListener('SIGINT', stop);
+        process.removeListener('SIGTERM', stop);
+      }
+      return;
+    }
+    case 'pair':
+      await remote.pair({ server, name: flags.name, force: !!flags.force,
+        confirmRelink: confirmRelinkPrompt });
+      return;
+    case 'doctor': {
+      const report = await remote.doctor({ server });
+      for (const line of report.lines) console.log(line);
+      process.exitCode = report.code;
+      return;
+    }
     case 'serve': {
       const ctrl = new AbortController();
       const stop = () => { console.log('\nStopping task receiver... (بيوقف استقبال المهام)');; ctrl.abort(); };
@@ -565,7 +630,7 @@ async function cmdRemote(args) {
         : 'No token stored - this device is not linked.');
       return;
     default:
-      console.error('Usage: reflex agent remote pair|serve|status|unlink');
+      console.error('Usage: reflex agent remote auto-link|run|pair|serve|status|unlink|doctor');
       process.exit(2);
   }
 }
@@ -644,6 +709,8 @@ async function main() {
   const [cmd, ...rest] = process.argv.slice(2);
   switch (cmd) {
     case 'login': return cmdLogin(rest);
+    case 'connect': return cmdRemote(['run', ...rest]);
+    case 'doctor': return cmdRemote(['doctor', ...rest]);
     case 'pair': return cmdPair(rest);
     case 'whoami': return cmdWhoami();
     case 'unpair':
